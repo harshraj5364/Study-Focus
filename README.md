@@ -1,4 +1,4 @@
-# Study Focus (Android, version 2)
+# Study Focus (Android, version 2.1)
 
 A quiet study timer that covers distracting apps with a calm screen while study mode is on.
 Instagram and YouTube are ready to go, and you can pick any other app too.
@@ -18,8 +18,11 @@ You switch on the two special accesses once, from the setup card at the top of t
 Nothing is read, stored or sent anywhere.
 
 ## What changed from version 1
-- YouTube is blocked as a whole app. Android cannot tell Shorts from other videos without the
-  accessibility permission. Turn the YouTube switch off if you study from YouTube.
+- Instagram and YouTube are blocked as whole apps. Android cannot tell Reels or Shorts from the
+  rest of the app without the accessibility permission, which Play Protect blocks. YouTube is
+  therefore **off by default**; switch it on only if you want all of YouTube quiet.
+- An opening page shows the logo, the name and a small credit.
+- A "guard" line shows whether the watcher is awake, and tapping it wakes it.
 - Classic ivory, ink and brass look, with a watch-face timer.
 - Choose any other apps to quiet.
 - Builds are now signed with a fixed key, so new versions install over old ones.
@@ -34,10 +37,16 @@ Nothing is read, stored or sent anywhere.
 1. **Uninstall the old Study Focus first** (Settings > Apps > Study Focus > Uninstall).
    The old build was signed with a different key, so Android will refuse to update it.
 2. Open `app-debug.apk` and allow "install unknown apps" if asked.
-3. Open Study Focus. In the setup card:
+3. Open Study Focus. If an Android restriction stops you from allowing a switch
+   ("Access to this permission can put your personal and financial info at risk"):
+   Settings > Apps > Study Focus > the three dots at the top right > **Allow restricted settings**
+   (confirm with fingerprint or PIN). Android 15 and newer hold back Usage access and
+   Display over other apps for apps installed outside the Play Store. The app has an
+   *Open app info* button for this.
+4. In the setup card:
    - **Usage access**: tap Allow, choose Study Focus, switch it on.
    - **Display over other apps**: tap Allow, switch it on.
-4. Pick a length and tap *Begin session*.
+5. Pick a length and tap *Begin session*.
 
 If Play Protect still blocks the install, send me the exact message. It should not, because the
 accessibility permission is gone, but it has not been tested on a phone.
