@@ -11,11 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Version 1 files that no longer exist. Web uploads never delete old files, so remove them here.
-      - name: Remove stale files from the old accessibility version
+      # Files from older versions. Web uploads never delete old files, so remove them here.
+      - name: Remove stale files from older versions
         run: |
           rm -f app/src/main/java/app/studyfocus/BlockerService.kt
-          rm -f app/src/main/res/xml/accessibility_config.xml
+          rm -f app/src/main/java/app/studyfocus/WatchService.kt
+          rm -f app/src/main/java/app/studyfocus/BootReceiver.kt
+          rm -f app/src/main/res/drawable/ic_stat.xml
 
       - uses: actions/setup-java@v4
         with:
