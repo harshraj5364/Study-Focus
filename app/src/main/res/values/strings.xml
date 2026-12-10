@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Study Focus</string>
-    <string name="service_description">Lets Study Focus see which app is open so it can block Instagram and YouTube Shorts while study mode is on. It only looks at those two apps and does not read or store anything.</string>
 </resources>
