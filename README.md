@@ -1,51 +1,52 @@
-# Study Focus (Android app)
+# Study Focus (Android, version 2)
 
-Blocks the **Instagram app** and **YouTube Shorts** while study mode is on.
-The rest of YouTube keeps working.
+A quiet study timer that covers distracting apps with a calm screen while study mode is on.
+Instagram and YouTube are ready to go, and you can pick any other app too.
 
-How it works: an Android accessibility service watches only the Instagram and YouTube apps.
-When study mode is on, Instagram in front -> Home button; Shorts player on screen -> Back button.
+**No accessibility permission.** Version 1 used it, and that is what Play Protect blocked at
+install ("App blocked to protect your device") and what Android refused to switch on
+("App was denied access"). Version 2 does not use it, and the app opens with no permission prompts.
 
-## Build the APK (pick one)
+## How it works
+- A small foreground service (with its quiet notification) checks which app is in front, using
+  Android's **Usage access**.
+- If study mode is on and that app is on your list, it shows a full-screen calm card using
+  **Display over other apps**. "Return home" (or the Back button) always lets you out.
+- It also takes audio focus, so most players pause their sound while the card is up.
 
-**A. Android Studio (laptop/PC)**
-1. Install Android Studio, choose *Open*, select this folder, wait for Gradle sync.
-2. *Build > Build Bundle(s) / APK(s) > Build APK(s)*.
-3. The file is `app/build/outputs/apk/debug/app-debug.apk`. Send it to your phone.
+You switch on the two special accesses once, from the setup card at the top of the app.
+Nothing is read, stored or sent anywhere.
 
-**B. GitHub Actions (no Android Studio)**
-1. Create a GitHub repo, upload everything in this folder (keep the `.github` folder).
+## What changed from version 1
+- YouTube is blocked as a whole app. Android cannot tell Shorts from other videos without the
+  accessibility permission. Turn the YouTube switch off if you study from YouTube.
+- Classic ivory, ink and brass look, with a watch-face timer.
+- Choose any other apps to quiet.
+- Builds are now signed with a fixed key, so new versions install over old ones.
+
+## Build the APK (GitHub, no Android Studio)
+1. Best: create a **new** GitHub repository and upload everything in this folder
+   (keep the `.github` folder). If you reuse the old repo, replace all files; the build also
+   deletes the two files that no longer exist.
 2. Open the *Actions* tab, run *Build APK*, download the `study-focus-apk` artifact, unzip it.
 
-## Install and switch on
+## Install
+1. **Uninstall the old Study Focus first** (Settings > Apps > Study Focus > Uninstall).
+   The old build was signed with a different key, so Android will refuse to update it.
+2. Open `app-debug.apk` and allow "install unknown apps" if asked.
+3. Open Study Focus. In the setup card:
+   - **Usage access**: tap Allow, choose Study Focus, switch it on.
+   - **Display over other apps**: tap Allow, switch it on.
+4. Pick a length and tap *Begin session*.
 
-### If Play Protect says "App blocked to protect your device"
-Google Play Protect blocks apps that declare the accessibility permission when they are opened from a
-browser, messaging app or file manager (the Downloads screen counts). Study Focus needs accessibility to
-see which app is open, so it trips this. Try these in order:
-
-1. **Install over USB with adb (best bet).** Installing from a computer is not an "internet sideloading
-   source".
-   - Phone: Settings > About phone > tap *Build number* 7 times, then Settings > System > Developer
-     options > turn on *USB debugging*.
-   - Computer with Android platform-tools: connect the phone, allow the prompt, then run
-     `adb install app-debug.apk`.
-   - Android Studio users can simply press Run with the phone plugged in.
-2. **Pause Play Protect while installing.** Play Store > profile picture > Play Protect > gear icon >
-   turn off *Scan apps with Play Protect*, install the APK, then turn it back on.
-3. Still blocked? Tell Claude the exact message. An Instagram-only version that avoids accessibility
-   is possible, but it cannot detect YouTube Shorts.
-
-### Then
-1. Open the APK (or run adb as above) and allow "install unknown apps" if asked.
-2. Open Study Focus, tap *Open accessibility settings*, find *Study Focus* and switch it on.
-3. If the switch is greyed out (Android 13+): Settings > Apps > Study Focus > menu (3 dots) >
-   *Allow restricted settings*, then try again.
-4. Start a session in the app.
+If Play Protect still blocks the install, send me the exact message. It should not, because the
+accessibility permission is gone, but it has not been tested on a phone.
 
 ## Notes
-- Shorts are found by YouTube's internal view ids. YouTube can rename them in an update; if Shorts
-  stop being blocked, edit `SHORTS_MARKERS` in `BlockerService.kt`.
-- Android doesn't let an app stop you switching its accessibility service off, so "Lock" only
-  removes the in-app stop button and settings until the timer ends.
-- Not compiled or run on a device when this was written. If the build shows an error, send it to Claude.
+- Phones that stop background apps (many Oppo, OnePlus, Xiaomi, Vivo models) may need
+  Settings > Apps > Study Focus > Battery > *Unrestricted* (and Auto-start on). There is a button
+  for it in the app.
+- Android lets you switch the two accesses off or force-stop the app, so "Lock the session" only
+  removes the in-app buttons until the timer ends. It is a speed bump, not a wall.
+- Not compiled or run on a device when this was written. If the build shows an error,
+  send it to Claude.
