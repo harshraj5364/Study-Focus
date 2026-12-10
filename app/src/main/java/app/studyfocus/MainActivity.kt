@@ -3,6 +3,9 @@ package app.studyfocus
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.TimePickerDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -25,8 +28,8 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * The only screen. It opens with no permission prompts; the two special-access switches
- * are only needed for actual blocking and are explained in the setup card.
+ * The only screen. It opens with no permission prompts; the one Accessibility switch
+ * is only needed for actual blocking and is explained in the setup card.
  */
 class MainActivity : Activity() {
 
@@ -44,24 +47,24 @@ class MainActivity : Activity() {
     private val chips = ArrayList<TextView>()
 
     private lateinit var setupCard: LinearLayout
-    private lateinit var usagePill: TextView
-    private lateinit var overlayPill: TextView
+    private lateinit var accPill: TextView
     private lateinit var ring: RingView
     private lateinit var timeText: TextView
     private lateinit var capText: TextView
+    private lateinit var guardText: TextView
     private lateinit var startBox: LinearLayout
     private lateinit var endBox: LinearLayout
     private lateinit var endBtn: TextView
     private lateinit var lockNote: TextView
     private lateinit var custom: EditText
     private lateinit var swLock: Switch
-    private lateinit var swInsta: Switch
-    private lateinit var swYoutube: Switch
+    private lateinit var swReels: Switch
+    private lateinit var swShorts: Switch
     private lateinit var moreBtn: TextView
     private lateinit var swSched: Switch
     private lateinit var fromBtn: TextView
     private lateinit var toBtn: TextView
-    private lateinit var guardText: TextView
+    private lateinit var swLearn: Switch
     private var splash: View? = null
     private var showSplash = false
 
@@ -75,7 +78,6 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        ensureService()
         handler.post(ticker)
     }
 
@@ -191,30 +193,28 @@ class MainActivity : Activity() {
         col.addView(label("A calm place to begin your work.", 16f, Pal.SOFT, serif = true, italic = true), lp(4))
         col.addView(divider(), lp(18))
 
-        // setup (only while something is still switched off)
+        // setup (only while the switch is still off)
         setupCard = card()
         setupCard.addView(caps("BEFORE YOU BEGIN"), lp())
         setupCard.addView(
             label(
-                "Two quick switches let Study Focus notice when a blocked app opens. " +
-                    "It never reads your screen, messages or data.",
+                "One switch lets Study Focus notice when Reels or Shorts are on screen. " +
+                    "It looks only inside Instagram and YouTube, and never stores or sends anything.",
                 14f, Pal.SOFT, serif = true
             ), lp(6)
         )
-        usagePill = pill("Allow", true) { openUsageAccess() }
-        overlayPill = pill("Allow", true) { openOverlay() }
-        setupCard.addView(setupRow("Usage access", "Shows which app is open", usagePill), lp(16))
-        setupCard.addView(setupRow("Display over other apps", "Lets it show the calm screen", overlayPill), lp(14))
+        accPill = pill("Allow", true) { openAccessibility() }
+        setupCard.addView(setupRow("Accessibility", "Switch on Study Focus there", accPill), lp(16))
         setupCard.addView(divider(), lp(18))
         setupCard.addView(
-            label("Says \"restricted\" or \"app was denied access\"?", 15f, Pal.INK, serif = true, bold = true), lp(16)
+            label("Says \"access denied\" or \"restricted\"?", 15f, Pal.INK, serif = true, bold = true), lp(16)
         )
         setupCard.addView(
             label(
-                "Android holds back these switches for apps installed from outside the Play Store. " +
-                    "Tap Open app info, then the ⋮ menu at the top right, choose \"Allow restricted settings\" " +
-                    "and confirm with your fingerprint or PIN. Come back here and tap Allow again. " +
-                    "No such option? Tap Allow once first, then look again.",
+                "Android holds back this switch for apps installed from outside the Play Store. " +
+                    "On that popup tap \"Remove setting restrictions\" and confirm with your PIN or fingerprint. " +
+                    "No such button? Tap Open app info, then the ⋮ menu, then \"Allow restricted settings\". " +
+                    "After that, tap Allow above, find Study Focus under Downloaded apps and switch it on.",
                 13f, Pal.SOFT
             ), lp(6)
         )
@@ -241,10 +241,11 @@ class MainActivity : Activity() {
         guardText.gravity = Gravity.CENTER
         guardText.setPadding(0, dp(8), 0, dp(8))
         guardText.setOnClickListener {
-            ensureService()
-            Toast.makeText(
-                this, "Waking the guard. If it keeps sleeping, set Battery to Unrestricted below.", Toast.LENGTH_LONG
-            ).show()
+            if (Perms.guardOn(this)) {
+                Toast.makeText(this, "The guard is awake and watching.", Toast.LENGTH_SHORT).show()
+            } else {
+                openAccessibility()
+            }
         }
         col.addView(guardText, lp(4))
 
@@ -306,18 +307,17 @@ class MainActivity : Activity() {
         // what to quiet
         val apps = card()
         apps.addView(caps("WHAT TO QUIET"), lp())
-        swInsta = newSwitch { prefs.blockInstagram = it }
-        swYoutube = newSwitch { prefs.blockYouTube = it }
-        apps.addView(switchRow("Instagram", "The whole app, reels included", swInsta), lp(14))
+        swReels = newSwitch { prefs.blockReels = it }
+        swShorts = newSwitch { prefs.blockShorts = it }
+        apps.addView(switchRow("Instagram Reels", "Reels only. Posts, stories and messages stay open", swReels), lp(14))
+        apps.addView(switchRow("YouTube Shorts", "Shorts only. Your study videos stay open", swShorts), lp(16))
+        apps.addView(divider(), lp(18))
         apps.addView(
-            switchRow(
-                "YouTube",
-                "The whole app, off by default. Shorts can't be told apart from study videos here.",
-                swYoutube
-            ), lp(16)
+            label("Want a whole app quiet too, such as a game or another social app?", 13f, Pal.SOFT, serif = true, italic = true),
+            lp(14)
         )
-        moreBtn = pill("Choose more apps", false) { pickApps() }
-        apps.addView(moreBtn, lp(18))
+        moreBtn = pill("Quiet whole apps", false) { pickApps() }
+        apps.addView(moreBtn, lp(12))
         col.addView(apps, lp(26))
 
         // schedule
@@ -348,21 +348,27 @@ class MainActivity : Activity() {
         sched.addView(times, lp(16))
         col.addView(sched, lp(14))
 
-        // good to know
-        val tip = card()
-        tip.addView(caps("GOOD TO KNOW"), lp())
-        tip.addView(
+        // tuning help
+        val learn = card()
+        learn.addView(caps("TUNE THE DETECTION"), lp())
+        learn.addView(
             label(
-                "Some phones stop background apps to save battery. Set Study Focus to Unrestricted " +
-                    "so it keeps watching. Blocking works only while its quiet notification is showing.",
-                14f, Pal.SOFT, serif = true
+                "If Reels or Shorts are not caught, switch Learn mode on, open the Reels or Shorts screen " +
+                    "for a few seconds, then copy what Study Focus saw and send it to Claude.",
+                13f, Pal.SOFT
             ), lp(8)
         )
-        tip.addView(pill("Open battery settings", false) { openBattery() }, lp(14))
-        col.addView(tip, lp(14))
+        swLearn = newSwitch { prefs.learnMode = it }
+        learn.addView(switchRow("Learn mode", "Notes screen element names in Instagram and YouTube only", swLearn), lp(14))
+        learn.addView(pill("Copy what it saw", false) { copyLearn() }, lp(14))
+        learn.addView(pill("Clear notes", false, Pal.SOFT) {
+            prefs.learnLog = ""
+            Toast.makeText(this, "Cleared.", Toast.LENGTH_SHORT).show()
+        }, lp(8))
+        col.addView(learn, lp(14))
 
         val foot = label(
-            "Study Focus only notices which app is open, on this phone. Nothing leaves your device.",
+            "Study Focus looks only inside Instagram and YouTube, on this phone. Nothing leaves your device.",
             12f, Pal.SOFT, serif = true, italic = true
         )
         foot.gravity = Gravity.CENTER
@@ -426,16 +432,12 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun openAppInfo() {
-        safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-    }
-
     /* ---------- actions ---------- */
 
     private fun begin() {
-        if (!Perms.ready(this)) {
+        if (!Perms.guardOn(this)) {
             Toast.makeText(
-                this, "Switch on the two steps at the top first, so blocking can work.", Toast.LENGTH_LONG
+                this, "Switch on Accessibility at the top first, so blocking can work.", Toast.LENGTH_LONG
             ).show()
             return
         }
@@ -443,17 +445,7 @@ class MainActivity : Activity() {
         val mins = if (typed != null && typed > 0) minOf(typed, 720) else picked
         prefs.start(mins, swLock.isChecked)
         custom.setText("")
-        ensureService()
         render()
-    }
-
-    private fun ensureService() {
-        if (!Perms.ready(this)) return
-        try {
-            startForegroundService(Intent(this, WatchService::class.java))
-        } catch (e: Exception) {
-            // will be retried the next time the screen opens
-        }
     }
 
     private fun safeStart(i: Intent) {
@@ -464,22 +456,25 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openUsageAccess() {
-        val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-        i.data = Uri.parse("package:$packageName")
-        try {
-            startActivity(i)
-        } catch (e: Exception) {
-            safeStart(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    private fun openAccessibility() {
+        safeStart(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun openAppInfo() {
+        safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+    }
+
+    private fun copyLearn() {
+        val text = prefs.learnLog
+        if (text.isEmpty()) {
+            Toast.makeText(
+                this, "Nothing noted yet. Switch Learn mode on and open Reels or Shorts first.", Toast.LENGTH_LONG
+            ).show()
+            return
         }
-    }
-
-    private fun openOverlay() {
-        safeStart(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-    }
-
-    private fun openBattery() {
-        safeStart(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("Study Focus notes", text))
+        Toast.makeText(this, "Copied. Paste it into your chat with Claude.", Toast.LENGTH_LONG).show()
     }
 
     private fun pickTime(minutes: Int, onPicked: (Int) -> Unit) {
@@ -490,11 +485,10 @@ class MainActivity : Activity() {
         val pm = packageManager
         val launcher = Intent(Intent.ACTION_MAIN)
         launcher.addCategory(Intent.CATEGORY_LAUNCHER)
-        val fixed = setOf(Prefs.INSTAGRAM, Prefs.INSTAGRAM_LITE, Prefs.YOUTUBE, packageName)
 
         val apps = pm.queryIntentActivities(launcher, 0)
             .map { Pair(it.activityInfo.packageName, it.loadLabel(pm).toString()) }
-            .filter { !fixed.contains(it.first) }
+            .filter { it.first != packageName }
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
 
@@ -508,7 +502,7 @@ class MainActivity : Activity() {
         val checked = BooleanArray(apps.size) { saved.contains(apps[it].first) }
 
         AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
-            .setTitle("Quiet more apps")
+            .setTitle("Quiet whole apps")
             .setMultiChoiceItems(names, checked) { _, index, isChecked -> checked[index] = isChecked }
             .setPositiveButton("Save") { _, _ ->
                 val listed = apps.map { it.first }.toSet()
@@ -525,7 +519,7 @@ class MainActivity : Activity() {
     /* ---------- state -> screen ---------- */
 
     private fun setDone(pill: TextView, done: Boolean) {
-        pill.text = if (done) "Allowed ✓" else "Allow"
+        pill.text = if (done) "On ✓" else "Allow"
         pill.isClickable = !done
         pill.alpha = if (done) 0.55f else 1f
     }
@@ -540,21 +534,14 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val usage = Perms.usageAccess(this)
-        val overlay = Perms.canOverlay(this)
-        setupCard.visibility = if (usage && overlay) View.GONE else View.VISIBLE
-        setDone(usagePill, usage)
-        setDone(overlayPill, overlay)
-
-        val awake = System.currentTimeMillis() - prefs.heartbeat < 10_000L
-        if (!(usage && overlay)) {
-            guardText.text = "The guard sleeps until both switches above are allowed"
-            guardText.setTextColor(Pal.SOFT)
-        } else if (awake) {
+        val guard = Perms.guardOn(this)
+        setupCard.visibility = if (guard) View.GONE else View.VISIBLE
+        setDone(accPill, guard)
+        if (guard) {
             guardText.text = "●  The guard is awake"
             guardText.setTextColor(Pal.SAGE)
         } else {
-            guardText.text = "○  The guard is asleep. Tap to wake it"
+            guardText.text = "○  The guard is asleep. Tap to switch it on"
             guardText.setTextColor(Pal.OXBLOOD)
         }
 
@@ -592,16 +579,17 @@ class MainActivity : Activity() {
         val typing = custom.text.toString().isNotEmpty()
         for (i in chips.indices) styleChip(chips[i], !typing && picked == chipMinutes[i])
 
-        if (swInsta.isChecked != prefs.blockInstagram) swInsta.isChecked = prefs.blockInstagram
-        if (swYoutube.isChecked != prefs.blockYouTube) swYoutube.isChecked = prefs.blockYouTube
+        if (swReels.isChecked != prefs.blockReels) swReels.isChecked = prefs.blockReels
+        if (swShorts.isChecked != prefs.blockShorts) swShorts.isChecked = prefs.blockShorts
         if (swSched.isChecked != prefs.scheduleEnabled) swSched.isChecked = prefs.scheduleEnabled
+        if (swLearn.isChecked != prefs.learnMode) swLearn.isChecked = prefs.learnMode
 
         val n = prefs.extras.size
-        moreBtn.text = if (n == 0) "Choose more apps" else "Choose more apps  ·  $n chosen"
+        moreBtn.text = if (n == 0) "Quiet whole apps" else "Quiet whole apps  ·  $n chosen"
         fromBtn.text = "From  " + fmt12(prefs.scheduleStart)
         toBtn.text = "To  " + fmt12(prefs.scheduleEnd)
 
-        val editable = listOf<View>(swInsta, swYoutube, moreBtn, swSched, fromBtn, toBtn)
+        val editable = listOf<View>(swReels, swShorts, moreBtn, swSched, fromBtn, toBtn)
         for (v in editable) {
             v.isEnabled = !locked
             v.alpha = if (locked) 0.45f else 1f

@@ -5,7 +5,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-/** Study-mode settings, shared by the screen and the watching service (same process). */
+/** Study-mode settings, shared by the screen and the guard service (same process). */
 class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("study_focus", Context.MODE_PRIVATE)
 
@@ -26,23 +26,29 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("locked", false)
         set(v) { sp.edit().putBoolean("locked", v).apply() }
 
-    var blockInstagram: Boolean
-        get() = sp.getBoolean("blockInstagram", true)
-        set(v) { sp.edit().putBoolean("blockInstagram", v).apply() }
+    /** Instagram: leave the Reels screen (posts, stories and messages stay open). */
+    var blockReels: Boolean
+        get() = sp.getBoolean("blockReels", true)
+        set(v) { sp.edit().putBoolean("blockReels", v).apply() }
 
-    var blockYouTube: Boolean
-        get() = sp.getBoolean("blockYouTube", false)
-        set(v) { sp.edit().putBoolean("blockYouTube", v).apply() }
+    /** YouTube: leave the Shorts screen (normal videos stay open). */
+    var blockShorts: Boolean
+        get() = sp.getBoolean("blockShorts", true)
+        set(v) { sp.edit().putBoolean("blockShorts", v).apply() }
 
-    /** Last time the watcher reported in; lets the screen show whether the guard is awake. */
-    var heartbeat: Long
-        get() = sp.getLong("heartbeat", 0L)
-        set(v) { sp.edit().putLong("heartbeat", v).apply() }
-
-    /** Extra apps picked by the user (package names). */
+    /** Whole apps picked by the user (package names). */
     var extras: Set<String>
         get() = HashSet<String>(sp.getStringSet("extras", emptySet<String>()) ?: emptySet<String>())
         set(v) { sp.edit().putStringSet("extras", HashSet<String>(v)).apply() }
+
+    /** When on, the guard records screen element names in Instagram and YouTube so detection can be tuned. */
+    var learnMode: Boolean
+        get() = sp.getBoolean("learnMode", false)
+        set(v) { sp.edit().putBoolean("learnMode", v).apply() }
+
+    var learnLog: String
+        get() = sp.getString("learnLog", "") ?: ""
+        set(v) { sp.edit().putString("learnLog", v).apply() }
 
     var scheduleEnabled: Boolean
         get() = sp.getBoolean("scheduleEnabled", false)
@@ -56,17 +62,6 @@ class Prefs(context: Context) {
     var scheduleEnd: Int
         get() = sp.getInt("scheduleEnd", 22 * 60)
         set(v) { sp.edit().putInt("scheduleEnd", v).apply() }
-
-    fun blockedPackages(): Set<String> {
-        val s = HashSet<String>()
-        if (blockInstagram) {
-            s.add(INSTAGRAM)
-            s.add(INSTAGRAM_LITE)
-        }
-        if (blockYouTube) s.add(YOUTUBE)
-        s.addAll(extras)
-        return s
-    }
 
     fun sessionActive(): Boolean = running && (endsAt == 0L || System.currentTimeMillis() < endsAt)
 

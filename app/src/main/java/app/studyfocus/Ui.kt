@@ -10,12 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.cos
 import kotlin.math.sin
@@ -161,92 +156,5 @@ class RingView(context: Context) : View(context) {
             canvas.drawLine(cx + r1 * ca, cy + r1 * sa, cx + (r1 - len) * ca, cy + (r1 - len) * sa, tick)
         }
         canvas.drawCircle(cx, cy, r1 - 18 * d, hair)
-    }
-}
-
-/** The calm full-screen card shown over a blocked app. */
-class BlockView(
-    context: Context,
-    appName: String,
-    until: String,
-    private val onHome: () -> Unit
-) : FrameLayout(context) {
-
-    init {
-        setBackgroundColor(Pal.NIGHT)
-        isClickable = true
-        isFocusable = true
-        isFocusableInTouchMode = true
-
-        val col = LinearLayout(context)
-        col.orientation = LinearLayout.VERTICAL
-        col.gravity = Gravity.CENTER_HORIZONTAL
-        col.setPadding(context.dp(32), 0, context.dp(32), 0)
-
-        val mark = ImageView(context)
-        mark.setImageResource(R.drawable.ic_launcher_foreground)
-        mark.setColorFilter(Pal.BRASS_LIGHT)
-        col.addView(mark, LinearLayout.LayoutParams(context.dp(150), context.dp(150)))
-
-        val caps = context.label("STUDY MODE IS ON", 12f, Pal.BRASS_LIGHT, bold = true, spacing = 0.28f)
-        caps.gravity = Gravity.CENTER
-        col.addView(caps, gap(context, 8))
-
-        val title = context.label("$appName can wait.", 32f, Pal.CARD, serif = true, bold = true)
-        title.gravity = Gravity.CENTER
-        col.addView(title, gap(context, 12))
-
-        val quote = context.label(
-            QUOTES[(System.currentTimeMillis() % QUOTES.size).toInt()],
-            17f, 0xFFB7BFCC.toInt(), serif = true, italic = true
-        )
-        quote.gravity = Gravity.CENTER
-        col.addView(quote, gap(context, 14))
-
-        if (until.isNotEmpty()) {
-            val when_ = context.label("Study mode $until.", 14f, Pal.BRASS_LIGHT)
-            when_.gravity = Gravity.CENTER
-            col.addView(when_, gap(context, 18))
-        }
-
-        val btn = context.pill("Return home", true, Pal.BRASS_LIGHT, Pal.NIGHT) { onHome() }
-        col.addView(btn, LinearLayout.LayoutParams(context.dp(230), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = context.dp(30)
-        })
-
-        addView(col, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
-        ))
-    }
-
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        requestFocus()
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) onHome()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
-    private fun gap(c: Context, topDp: Int): LinearLayout.LayoutParams {
-        val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.topMargin = c.dp(topDp)
-        return p
-    }
-
-    companion object {
-        private val QUOTES = listOf(
-            "Small hours of focus build large lives.",
-            "The work you postpone is the work that waits.",
-            "Attention is the quiet kind of courage.",
-            "Finish this, then wander freely.",
-            "Let the feed wait. Your future will not."
-        )
     }
 }
