@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -60,10 +61,14 @@ class MainActivity : Activity() {
     private lateinit var swSched: Switch
     private lateinit var fromBtn: TextView
     private lateinit var toBtn: TextView
+    private lateinit var guardText: TextView
+    private var splash: View? = null
+    private var showSplash = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
+        showSplash = savedInstanceState == null
         styleBars()
         setContentView(buildUi())
     }
@@ -200,6 +205,20 @@ class MainActivity : Activity() {
         overlayPill = pill("Allow", true) { openOverlay() }
         setupCard.addView(setupRow("Usage access", "Shows which app is open", usagePill), lp(16))
         setupCard.addView(setupRow("Display over other apps", "Lets it show the calm screen", overlayPill), lp(14))
+        setupCard.addView(divider(), lp(18))
+        setupCard.addView(
+            label("Says \"restricted\" or \"app was denied access\"?", 15f, Pal.INK, serif = true, bold = true), lp(16)
+        )
+        setupCard.addView(
+            label(
+                "Android holds back these switches for apps installed from outside the Play Store. " +
+                    "Tap Open app info, then the ⋮ menu at the top right, choose \"Allow restricted settings\" " +
+                    "and confirm with your fingerprint or PIN. Come back here and tap Allow again. " +
+                    "No such option? Tap Allow once first, then look again.",
+                13f, Pal.SOFT
+            ), lp(6)
+        )
+        setupCard.addView(pill("Open app info", false) { openAppInfo() }, lp(14))
         col.addView(setupCard, lp(20))
 
         // the ring
@@ -217,6 +236,17 @@ class MainActivity : Activity() {
         center.addView(capText, lp(4))
         ringWrap.addView(center, FrameLayout.LayoutParams(dp(150), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         col.addView(ringWrap, lp(22))
+
+        guardText = label("", 13f, Pal.SOFT, serif = true, italic = true)
+        guardText.gravity = Gravity.CENTER
+        guardText.setPadding(0, dp(8), 0, dp(8))
+        guardText.setOnClickListener {
+            ensureService()
+            Toast.makeText(
+                this, "Waking the guard. If it keeps sleeping, set Battery to Unrestricted below.", Toast.LENGTH_LONG
+            ).show()
+        }
+        col.addView(guardText, lp(4))
 
         // start a session
         startBox = LinearLayout(this)
@@ -282,7 +312,7 @@ class MainActivity : Activity() {
         apps.addView(
             switchRow(
                 "YouTube",
-                "The whole app. Android can't single out Shorts without the accessibility permission.",
+                "The whole app, off by default. Shorts can't be told apart from study videos here.",
                 swYoutube
             ), lp(16)
         )
@@ -342,7 +372,62 @@ class MainActivity : Activity() {
         scroll.setBackgroundColor(Pal.PAPER)
         scroll.isFillViewport = true
         scroll.addView(col)
-        return scroll
+
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Pal.PAPER)
+        root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (showSplash) {
+            val s = buildSplash()
+            splash = s
+            root.addView(s, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            handler.postDelayed({ hideSplash() }, 1900L)
+        }
+        return root
+    }
+
+    /** Opening page: the logo, the name, and a small credit. */
+    private fun buildSplash(): View {
+        val s = FrameLayout(this)
+        s.setBackgroundColor(Pal.PAPER)
+        s.isClickable = true
+        s.setOnClickListener { hideSplash() }
+
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.gravity = Gravity.CENTER_HORIZONTAL
+
+        val logo = ImageView(this)
+        logo.setImageResource(R.drawable.logo)
+        col.addView(logo, LinearLayout.LayoutParams(dp(132), dp(132)))
+
+        val name = label("Study Focus", 36f, Pal.INK, serif = true, bold = true)
+        name.gravity = Gravity.CENTER
+        col.addView(name, lp(24))
+
+        val tag = label("QUIET THE NOISE", 11f, Pal.BRASS, bold = true, spacing = 0.3f)
+        tag.gravity = Gravity.CENTER
+        col.addView(tag, lp(8))
+
+        s.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+
+        val by = label("made by Harsh Agrawal", 12f, Pal.SOFT, serif = true, italic = true)
+        by.gravity = Gravity.CENTER
+        val bp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+        bp.bottomMargin = dp(38)
+        s.addView(by, bp)
+        return s
+    }
+
+    private fun hideSplash() {
+        val s = splash ?: return
+        splash = null
+        s.animate().alpha(0f).setDuration(450L).withEndAction {
+            (s.parent as? ViewGroup)?.removeView(s)
+        }.start()
+    }
+
+    private fun openAppInfo() {
+        safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
     }
 
     /* ---------- actions ---------- */
@@ -460,6 +545,18 @@ class MainActivity : Activity() {
         setupCard.visibility = if (usage && overlay) View.GONE else View.VISIBLE
         setDone(usagePill, usage)
         setDone(overlayPill, overlay)
+
+        val awake = System.currentTimeMillis() - prefs.heartbeat < 10_000L
+        if (!(usage && overlay)) {
+            guardText.text = "The guard sleeps until both switches above are allowed"
+            guardText.setTextColor(Pal.SOFT)
+        } else if (awake) {
+            guardText.text = "●  The guard is awake"
+            guardText.setTextColor(Pal.SAGE)
+        } else {
+            guardText.text = "○  The guard is asleep. Tap to wake it"
+            guardText.setTextColor(Pal.OXBLOOD)
+        }
 
         val session = prefs.sessionActive()
         val sched = prefs.inSchedule()

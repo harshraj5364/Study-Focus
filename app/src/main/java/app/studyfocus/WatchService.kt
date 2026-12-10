@@ -36,6 +36,7 @@ class WatchService : Service() {
     private var current: String? = null
     private var lastEventTime = 0L
     private var suppressUntil = 0L
+    private var lastBeat = 0L
     private var focusReq: AudioFocusRequest? = null
 
     private val loop = object : Runnable {
@@ -99,6 +100,11 @@ class WatchService : Service() {
     /* ---------- the watching loop ---------- */
 
     private fun tick() {
+        val t = System.currentTimeMillis()
+        if (t - lastBeat > 3000L) {
+            lastBeat = t
+            prefs.heartbeat = t
+        }
         if (!Perms.usageAccess(this)) {
             removeOverlay()
             return

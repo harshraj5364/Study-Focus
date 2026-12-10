@@ -31,8 +31,13 @@ class Prefs(context: Context) {
         set(v) { sp.edit().putBoolean("blockInstagram", v).apply() }
 
     var blockYouTube: Boolean
-        get() = sp.getBoolean("blockYouTube", true)
+        get() = sp.getBoolean("blockYouTube", false)
         set(v) { sp.edit().putBoolean("blockYouTube", v).apply() }
+
+    /** Last time the watcher reported in; lets the screen show whether the guard is awake. */
+    var heartbeat: Long
+        get() = sp.getLong("heartbeat", 0L)
+        set(v) { sp.edit().putLong("heartbeat", v).apply() }
 
     /** Extra apps picked by the user (package names). */
     var extras: Set<String>
