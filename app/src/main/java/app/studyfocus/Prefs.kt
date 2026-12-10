@@ -1,13 +1,60 @@
 package app.studyfocus
 
 import android.content.Context
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-/** Study-mode settings, shared by the screen and the guard service (same process). */
+/** Everything the app remembers about the person. It all stays on this phone. */
 class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("study_focus", Context.MODE_PRIVATE)
+
+    /* ---------- profile ---------- */
+
+    var profileName: String
+        get() = sp.getString("profileName", "") ?: ""
+        set(v) { sp.edit().putString("profileName", v).apply() }
+
+    private var pinHash: String
+        get() = sp.getString("pinHash", "") ?: ""
+        set(v) { sp.edit().putString("pinHash", v).apply() }
+
+    private var pinSalt: String
+        get() = sp.getString("pinSalt", "") ?: ""
+        set(v) { sp.edit().putString("pinSalt", v).apply() }
+
+    /** True once the person has read and accepted what the guard does. */
+    var consent: Boolean
+        get() = sp.getBoolean("consent", false)
+        set(v) { sp.edit().putBoolean("consent", v).apply() }
+
+    var splashOn: Boolean
+        get() = sp.getBoolean("splashOn", true)
+        set(v) { sp.edit().putBoolean("splashOn", v).apply() }
+
+    fun hasProfile(): Boolean = profileName.isNotEmpty()
+
+    fun hasPin(): Boolean = pinHash.isNotEmpty()
+
+    fun setPin(pin: String) {
+        val salt = Auth.newSalt()
+        sp.edit().putString("pinSalt", salt).putString("pinHash", Auth.hash(pin, salt)).apply()
+    }
+
+    fun clearPin() {
+        sp.edit().remove("pinSalt").remove("pinHash").apply()
+    }
+
+    fun checkPin(pin: String): Boolean = pinHash.isNotEmpty() && Auth.hash(pin, pinSalt) == pinHash
+
+    /** Erases the profile, settings and limits (usage history is erased by UsageStore). */
+    fun wipe() {
+        sp.edit().clear().apply()
+    }
+
+    /* ---------- study session ---------- */
 
     var running: Boolean
         get() = sp.getBoolean("running", false)
@@ -36,19 +83,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("blockShorts", true)
         set(v) { sp.edit().putBoolean("blockShorts", v).apply() }
 
-    /** Whole apps picked by the user (package names). */
+    /** Whole apps picked by the user (package names), quiet during study. */
     var extras: Set<String>
         get() = HashSet<String>(sp.getStringSet("extras", emptySet<String>()) ?: emptySet<String>())
         set(v) { sp.edit().putStringSet("extras", HashSet<String>(v)).apply() }
-
-    /** When on, the guard records screen element names in Instagram and YouTube so detection can be tuned. */
-    var learnMode: Boolean
-        get() = sp.getBoolean("learnMode", false)
-        set(v) { sp.edit().putBoolean("learnMode", v).apply() }
-
-    var learnLog: String
-        get() = sp.getString("learnLog", "") ?: ""
-        set(v) { sp.edit().putString("learnLog", v).apply() }
 
     var scheduleEnabled: Boolean
         get() = sp.getBoolean("scheduleEnabled", false)
@@ -100,10 +138,59 @@ class Prefs(context: Context) {
         else -> ""
     }
 
+    /* ---------- daily limits ---------- */
+
+    /** Key is "reels", "shorts" or an app's package name; value is minutes per day. */
+    fun limits(): Map<String, Int> {
+        val m = HashMap<String, Int>()
+        for (e in sp.getStringSet("limits", emptySet<String>()) ?: emptySet<String>()) {
+            val i = e.lastIndexOf('=')
+            if (i > 0) {
+                val v = e.substring(i + 1).toIntOrNull()
+                if (v != null && v > 0) m[e.substring(0, i)] = v
+            }
+        }
+        return m
+    }
+
+    fun setLimit(key: String, minutes: Int) {
+        val m = HashMap<String, Int>(limits())
+        if (minutes > 0) m[key] = minutes else m.remove(key)
+        val out = HashSet<String>()
+        for ((k, v) in m) out.add("$k=$v")
+        sp.edit().putStringSet("limits", out).apply()
+    }
+
+    /* ---------- tuning help ---------- */
+
+    /** When on, the guard records screen element names in Instagram and YouTube so detection can be tuned. */
+    var learnMode: Boolean
+        get() = sp.getBoolean("learnMode", false)
+        set(v) { sp.edit().putBoolean("learnMode", v).apply() }
+
+    var learnLog: String
+        get() = sp.getString("learnLog", "") ?: ""
+        set(v) { sp.edit().putString("learnLog", v).apply() }
+
     companion object {
         const val INSTAGRAM = "com.instagram.android"
         const val INSTAGRAM_LITE = "com.instagram.lite"
         const val YOUTUBE = "com.google.android.youtube"
+    }
+}
+
+/** PIN helpers: only a salted fingerprint of the PIN is ever stored. */
+object Auth {
+    fun newSalt(): String {
+        val b = ByteArray(8)
+        SecureRandom().nextBytes(b)
+        return b.joinToString("") { String.format("%02x", it) }
+    }
+
+    fun hash(pin: String, salt: String): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val out = md.digest((salt + ":" + pin).toByteArray(Charsets.UTF_8))
+        return out.joinToString("") { String.format("%02x", it) }
     }
 }
 

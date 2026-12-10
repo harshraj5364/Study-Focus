@@ -9,8 +9,13 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 import kotlin.math.cos
 import kotlin.math.sin
@@ -156,5 +161,170 @@ class RingView(context: Context) : View(context) {
             canvas.drawLine(cx + r1 * ca, cy + r1 * sa, cx + (r1 - len) * ca, cy + (r1 - len) * sa, tick)
         }
         canvas.drawCircle(cx, cy, r1 - 18 * d, hair)
+    }
+}
+
+/* ---------- shared builders ---------- */
+
+fun Context.lp(top: Int = 0): LinearLayout.LayoutParams {
+    val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    p.topMargin = dp(top)
+    return p
+}
+
+fun Context.wrapLp(): LinearLayout.LayoutParams =
+    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+
+fun Context.caps(text: String): TextView = label(text, 11f, Pal.BRASS, bold = true, spacing = 0.22f)
+
+fun Context.card(): LinearLayout {
+    val c = LinearLayout(this)
+    c.orientation = LinearLayout.VERTICAL
+    c.background = box(Pal.CARD, 18, Pal.BORDER, 1)
+    c.setPadding(dp(18), dp(18), dp(18), dp(18))
+    return c
+}
+
+fun Context.divider(): LinearLayout {
+    val r = LinearLayout(this)
+    r.orientation = LinearLayout.HORIZONTAL
+    r.gravity = Gravity.CENTER_VERTICAL
+    val a = View(this)
+    a.setBackgroundColor(Pal.BORDER_DARK)
+    val b = View(this)
+    b.setBackgroundColor(Pal.BORDER_DARK)
+    val mid = label("\u25C6", 10f, Pal.BRASS)
+    mid.setPadding(dp(10), 0, dp(10), 0)
+    r.addView(a, LinearLayout.LayoutParams(0, dp(1), 1f))
+    r.addView(mid, wrapLp())
+    r.addView(b, LinearLayout.LayoutParams(0, dp(1), 1f))
+    return r
+}
+
+fun Context.newSwitch(onChange: (Boolean) -> Unit): Switch {
+    val s = Switch(this)
+    val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+    s.thumbTintList = ColorStateList(states, intArrayOf(Pal.CARD, 0xFFA79B80.toInt()))
+    s.trackTintList = ColorStateList(states, intArrayOf(Pal.SAGE, 0xFFDDD3BC.toInt()))
+    s.setOnCheckedChangeListener { _, checked -> onChange(checked) }
+    return s
+}
+
+/** A title and a small line on the left, a control (switch or button) on the right. */
+fun Context.controlRow(title: String, sub: String, control: View, titleSp: Float = 17f): LinearLayout {
+    val r = LinearLayout(this)
+    r.orientation = LinearLayout.HORIZONTAL
+    r.gravity = Gravity.CENTER_VERTICAL
+    val left = LinearLayout(this)
+    left.orientation = LinearLayout.VERTICAL
+    left.addView(label(title, titleSp, Pal.INK, serif = true, bold = true), lp())
+    if (sub.isNotEmpty()) left.addView(label(sub, 13f, Pal.SOFT), lp(2))
+    r.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    val p = wrapLp()
+    p.leftMargin = dp(12)
+    r.addView(control, p)
+    return r
+}
+
+fun Context.switchRow(title: String, sub: String, sw: Switch): LinearLayout = controlRow(title, sub, sw)
+
+/** A styled text box. [secret] makes a number-only hidden PIN field. */
+fun Context.field(hint: String, number: Boolean = false, secret: Boolean = false): EditText {
+    val e = EditText(this)
+    e.hint = hint
+    e.setSingleLine(true)
+    e.inputType = when {
+        secret -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        number -> InputType.TYPE_CLASS_NUMBER
+        else -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+    }
+    e.typeface = Typeface.SERIF
+    e.setHintTextColor(0xFFA39A87.toInt())
+    e.setTextColor(Pal.INK)
+    e.textSize = 16f
+    e.background = box(Pal.CARD, 14, Pal.BORDER_DARK, 1)
+    e.setPadding(dp(16), dp(13), dp(16), dp(13))
+    return e
+}
+
+/** A thin horizontal meter. */
+class MeterView(context: Context) : View(context) {
+    var fraction: Float = 0f
+        set(v) {
+            field = v.coerceIn(0f, 1f)
+            invalidate()
+        }
+    var hot: Boolean = false
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    private val back = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val front = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    init {
+        back.color = Pal.TRACK
+        front.color = Pal.BRASS
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val h = height.toFloat()
+        val r = h / 2f
+        rect.set(0f, 0f, width.toFloat(), h)
+        canvas.drawRoundRect(rect, r, r, back)
+        if (fraction > 0f) {
+            front.color = if (hot) Pal.OXBLOOD else Pal.BRASS
+            rect.set(0f, 0f, maxOf(h, width * fraction), h)
+            canvas.drawRoundRect(rect, r, r, front)
+        }
+    }
+}
+
+/** Seven small bars, oldest first, with a weekday under each. Today is brass. */
+class BarsView(context: Context) : View(context) {
+    private var values = LongArray(0)
+    private var names = Array(0) { "" }
+    private val d = resources.displayMetrics.density
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    init {
+        txt.textAlign = Paint.Align.CENTER
+        txt.textSize = 11 * d
+        txt.color = Pal.SOFT
+    }
+
+    fun set(v: LongArray, n: Array<String>) {
+        values = v
+        names = n
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val n = values.size
+        if (n == 0) return
+        var max = 1L
+        for (x in values) if (x > max) max = x
+        val slot = width.toFloat() / n
+        val bw = slot * 0.46f
+        val labelH = 20 * d
+        val top = 6 * d
+        val base = height - labelH
+        for (i in 0 until n) {
+            val cx = slot * i + slot / 2f
+            val full = base - top
+            val hgt = if (values[i] <= 0L) 3 * d else maxOf(3 * d, full * values[i].toFloat() / max.toFloat())
+            bar.color = when {
+                i == n - 1 -> Pal.BRASS
+                values[i] <= 0L -> Pal.TRACK
+                else -> Pal.BRASS_LIGHT
+            }
+            rect.set(cx - bw / 2f, base - hgt, cx + bw / 2f, base)
+            canvas.drawRoundRect(rect, 4 * d, 4 * d, bar)
+            canvas.drawText(names[i], cx, height - 4 * d, txt)
+        }
     }
 }
