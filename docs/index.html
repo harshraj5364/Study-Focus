@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Focus Admin</title>
+<style>
+  :root { --paper:#F4EEE2; --card:#FBF8F1; --border:#E3D9C4; --ink:#1E2A3A; --soft:#6A7283; --brass:#A9832F; --sage:#3F6B57; --ox:#8C2F39; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family: Georgia, "Times New Roman", serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 60px; }
+  .caps { font: 700 11px/1 system-ui, sans-serif; letter-spacing: .22em; color: var(--brass); }
+  h1 { font-size: 30px; margin: 8px 0 4px; }
+  p.sub { margin: 0 0 16px; color: var(--soft); font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-top: 14px; }
+  button, select, input { font: inherit; }
+  button { background: var(--ink); color: var(--card); border: 0; border-radius: 22px; padding: 10px 18px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+  button.danger { background: transparent; color: var(--ox); border: 1px solid var(--ox); }
+  input[type=search], select { padding: 9px 12px; border: 1px solid #C9BC9C; border-radius: 12px; background: var(--card); color: var(--ink); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .stat { background: var(--paper); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { color: var(--soft); font: 12px system-ui, sans-serif; }
+  table { width: 100%; border-collapse: collapse; font: 14px system-ui, sans-serif; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--soft); font-weight: 600; }
+  .wrap { overflow-x: auto; }
+  .msg { color: var(--soft); font-style: italic; margin-top: 10px; }
+  .bad { color: var(--ox); }
+  .hidden { display: none; }
+  code { background: var(--paper); padding: 2px 6px; border-radius: 6px; word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <div class="caps">STUDY FOCUS</div>
+  <h1>Admin</h1>
+  <p class="sub">People who joined, their plan, and who agreed to offers.</p>
+
+  <div id="signin" class="card">
+    <p style="margin-top:0">Sign in with the Google account you listed as an admin.</p>
+    <button id="btnIn">Sign in with Google</button>
+    <div id="inMsg" class="msg"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card row" style="justify-content:space-between">
+      <div><span id="who"></span></div>
+      <div class="row">
+        <button class="ghost" id="btnReload">Reload</button>
+        <button class="ghost" id="btnOut">Sign out</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <input type="search" id="q" placeholder="Search name or email">
+        <select id="fPlan"><option value="">All plans</option><option value="free">Free</option><option value="pro">Pro</option></select>
+        <select id="fOffers"><option value="">Any offers choice</option><option value="yes">Agreed to offers</option><option value="no">Did not agree</option></select>
+        <button class="ghost" id="btnCsv">Download CSV</button>
+        <button class="ghost" id="btnCopy">Copy emails</button>
+      </div>
+      <div id="msg" class="msg"></div>
+      <div class="wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Plan</th><th>Offers</th><th>Joined</th><th>Last seen</th><th>Version</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="caps">NOTES</div>
+      <p style="margin:8px 0 0">
+        <b>Offers:</b> "Copy emails" and the CSV with the offers filter set to <i>Agreed</i> give only people who switched on offers.
+        Contact only them, and give a way to opt out.<br>
+        <b>Delete:</b> removes the person's record here. To remove their sign-in too, delete them under Firebase console, Authentication, Users.<br>
+        <b>OTP:</b> one-time codes are sent by Firebase automatically when a person signs in by phone. They are never shown or sent from this page.
+      </p>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+// 1. Paste your Firebase web app config here (Firebase console, Project settings, Your apps, Web app).
+//    It is safe to be public; the database rules decide who can read what.
+const firebaseConfig = {
+  apiKey: "AIzaSyB5LWiCSY1-2_d9OzfX99L2LePzeL0k53k",
+  authDomain: "study-focus-b3c49.firebaseapp.com",
+  projectId: "study-focus-b3c49",
+  appId: "1:507033819339:web:dda78bfafb13679eac634e"
+};
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, orderBy, limit, getDocs, doc, getDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = (id) => document.getElementById(id);
+let users = [];
+
+if (firebaseConfig.apiKey.startsWith("PASTE")) {
+  $("inMsg").textContent = "Paste your Firebase web config into this file first (see FIREBASE_SETUP.md).";
+  $("inMsg").className = "msg bad";
+  $("btnIn").disabled = true;
+} else {
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  $("btnIn").onclick = async () => {
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+    catch (e) { $("inMsg").textContent = "Sign-in failed: " + e.code; $("inMsg").className = "msg bad"; }
+  };
+  $("btnOut").onclick = () => signOut(auth);
+  $("btnReload").onclick = () => load(db);
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) { $("signin").classList.remove("hidden"); $("app").classList.add("hidden"); return; }
+    let admin = false;
+    try { admin = (await getDoc(doc(db, "admins", user.uid))).exists(); } catch (e) { admin = false; }
+    if (!admin) {
+      $("signin").classList.remove("hidden"); $("app").classList.add("hidden");
+      $("inMsg").className = "msg bad";
+      $("inMsg").textContent = "This account is not an admin. Your user id is: " + user.uid;
+      await signOut(auth);
+      return;
+    }
+    $("signin").classList.add("hidden"); $("app").classList.remove("hidden");
+    $("who").textContent = "Signed in as " + user.email;
+    load(db);
+  });
+
+  for (const id of ["q", "fPlan", "fOffers"]) $(id).oninput = render;
+  $("btnCsv").onclick = downloadCsv;
+  $("btnCopy").onclick = copyEmails;
+}
+
+async function load(db) {
+  $("msg").textContent = "Loading...";
+  try {
+    const snap = await getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"), limit(1000)));
+    users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    $("msg").textContent = users.length + " people loaded (newest 1000 at most).";
+    window.__db = db;
+    render();
+  } catch (e) {
+    $("msg").textContent = "Could not load: " + e.code;
+    $("msg").className = "msg bad";
+  }
+}
+
+function when(t) { return t && t.toDate ? t.toDate().toLocaleString() : ""; }
+
+function filtered() {
+  const q = $("q").value.trim().toLowerCase();
+  const p = $("fPlan").value;
+  const o = $("fOffers").value;
+  return users.filter((u) =>
+    (!q || (String(u.name || "") + " " + String(u.email || "")).toLowerCase().includes(q)) &&
+    (!p || (u.plan || "free") === p) &&
+    (!o || (o === "yes") === (u.marketingOk === true)));
+}
+
+function stat(label, value) {
+  const d = document.createElement("div"); d.className = "stat";
+  const b = document.createElement("b"); b.textContent = value;
+  const s = document.createElement("span"); s.textContent = label;
+  d.append(b, s); return d;
+}
+
+function render() {
+  const all = users;
+  const free = all.filter((u) => (u.plan || "free") === "free").length;
+  const pro = all.length - free;
+  const offers = all.filter((u) => u.marketingOk === true).length;
+  const adFree = all.filter((u) => (u.plan || "free") === "free" && u.marketingOk === true).length;
+  const st = $("stats"); st.replaceChildren(
+    stat("People", all.length), stat("Free plan", free), stat("Pro plan", pro),
+    stat("Agreed to offers", offers), stat("Free and agreed to offers", adFree));
+
+  const body = $("rows"); body.replaceChildren();
+  for (const u of filtered()) {
+    const tr = document.createElement("tr");
+    const cell = (text) => { const td = document.createElement("td"); td.textContent = text; return td; };
+    tr.append(cell(u.name || ""), cell(u.email || ""));
+
+    const tdPlan = document.createElement("td");
+    const sel = document.createElement("select");
+    for (const v of ["free", "pro"]) { const op = document.createElement("option"); op.value = v; op.textContent = v; sel.append(op); }
+    sel.value = u.plan === "pro" ? "pro" : "free";
+    sel.onchange = async () => {
+      try { await updateDoc(doc(window.__db, "users", u.id), { plan: sel.value }); u.plan = sel.value; render(); }
+      catch (e) { alert("Could not change plan: " + e.code); sel.value = u.plan === "pro" ? "pro" : "free"; }
+    };
+    tdPlan.append(sel); tr.append(tdPlan);
+
+    tr.append(cell(u.marketingOk === true ? "yes" : "no"), cell(when(u.createdAt)), cell(when(u.lastSeen)), cell(u.appVersion || ""));
+
+    const tdDel = document.createElement("td");
+    const del = document.createElement("button"); del.className = "danger"; del.textContent = "Delete";
+    del.onclick = async () => {
+      if (!confirm("Delete the record for " + (u.email || u.id) + "?")) return;
+      try { await deleteDoc(doc(window.__db, "users", u.id)); users = users.filter((x) => x.id !== u.id); render(); }
+      catch (e) { alert("Could not delete: " + e.code); }
+    };
+    tdDel.append(del); tr.append(tdDel);
+    body.append(tr);
+  }
+}
+
+function csvCell(v) { return '"' + String(v ?? "").replace(/"/g, '""') + '"'; }
+
+function downloadCsv() {
+  const head = ["name", "email", "plan", "agreed_to_offers", "joined", "last_seen", "app_version", "user_id"];
+  const lines = [head.join(",")];
+  for (const u of filtered()) {
+    lines.push([u.name, u.email, u.plan || "free", u.marketingOk === true ? "yes" : "no", when(u.createdAt), when(u.lastSeen), u.appVersion, u.id].map(csvCell).join(","));
+  }
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "study-focus-users.csv"; a.click();
+}
+
+async function copyEmails() {
+  const emails = filtered().map((u) => u.email).filter(Boolean).join(", ");
+  try { await navigator.clipboard.writeText(emails); $("msg").textContent = "Copied " + filtered().length + " emails."; }
+  catch (e) { $("msg").textContent = "Could not copy. Use the CSV instead."; }
+}
+</script>
+</body>
+</html>
