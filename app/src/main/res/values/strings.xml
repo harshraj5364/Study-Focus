@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Study Focus</string>
-    <string name="service_description">Lets Study Focus notice when Instagram Reels or YouTube Shorts are on screen during study mode, and step back out of them. It looks only inside Instagram and YouTube, and never stores or sends anything.</string>
+    <string name="service_description">Lets Study Focus notice which app is open and when Instagram Reels or YouTube Shorts are on screen, so it can count your time and step back out of them during study mode. It reads only the app name and a few screen element names, and never what you type or read.</string>
 </resources>
