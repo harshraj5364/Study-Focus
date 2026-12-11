@@ -1,4 +1,4 @@
-# Study Focus (Android, version 4)
+# Study Focus (Android, version 5)
 
 A quiet study timer and digital-wellbeing companion. While study mode is on it steps you out of
 **Instagram Reels** and **YouTube Shorts** only. Posts, stories, messages and your study videos
@@ -13,18 +13,25 @@ stay open. You can also keep whole apps quiet, see where your time went, and set
 - **Settings tab**: profile and PIN, the guard, opening page on/off, copy or delete your data,
   Learn mode, about.
 
+## Online accounts (optional, new in v5)
+Adults can sign in with Google; everyone else uses the app on the phone only. There are two builds:
+`StudyFocus.apk` for friends and `StudyFocus-Dev.apk` for you (Dev tab). An admin web page lists users and plans.
+Set up with **FIREBASE_SETUP.md**. Without `app/google-services.json` the build works and accounts stay off.
+
 ## How it works
 An Android accessibility service notices which app is open and the names of a few screen elements.
 It presses Back on Reels and Shorts, and Home on whole apps you chose or that passed their limit.
 If pressing keeps not helping it rests for 30 seconds rather than throw you around.
 Time is counted only while the guard is awake, so numbers are close but approximate.
 
-Everything stays on the phone. There are no accounts, servers or analytics.
+Study time and app usage stay on the phone. The only thing that can go online is an optional adult account
+(name, email, plan, sign-in times).
 
 ## Build the APK (GitHub, no Android Studio)
 1. Create a **new** GitHub repository and upload everything in this folder (keep `.github`).
    If you reuse the old repo, replace all files; the builds also delete files from older versions.
 2. **Actions** tab, run **Build APK** (testing) or **Release build** (to share), download the artifact.
+   You get `StudyFocus` (friends) and `StudyFocus-Dev` (you) builds.
 
 To share with friends, read **SHARING_GUIDE.md**: signing key, version numbers, GitHub Releases link,
 what to tell friends, the Play Store route and how user data is handled.

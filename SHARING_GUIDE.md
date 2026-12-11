@@ -7,7 +7,7 @@ phones, and what to do about their data.
 
 ## 1. Which kind of build do I share?
 
-| | **Debug APK** (what you have used so far) | **Release APK** (use this for friends) | **Release AAB** (Play Store only) |
+| | **Test build** (Build APK workflow) | **Release APK** (use this for friends) | **Release AAB** (Play Store only) |
 |---|---|---|---|
 | Built by | `Build APK` workflow | `Release build` workflow | `Release build` workflow |
 | Signed with | a shared, public key | **your own private key** | your own private key |
@@ -62,7 +62,8 @@ Each time you want to send out a new version:
    - `versionName` is the label people see, for example `"4.1"`.
 2. Make a release, in either of two ways:
    - **Easiest:** Actions tab, choose **Release build**, press **Run workflow**. When it finishes,
-     download the `study-focus-release` artifact. It holds `StudyFocus.apk` and `StudyFocus.aab`.
+     download the `study-focus-release` artifact. It holds `StudyFocus.apk` (friends), `StudyFocus-Dev.apk` (you only)
+     and `StudyFocus.aab` (Play Store).
    - **Public link:** on github.com, Releases, **Draft a new release**, type a new tag such as
      `v4.1`, and publish. The workflow runs and attaches `StudyFocus.apk` to that release page.
      The release page address is the link you send to friends.
@@ -119,59 +120,40 @@ Policy pages:
 
 ## 6. Managing users' data
 
-**The short version: there is nothing for you to manage, because nothing reaches you.**
+Two modes, chosen by each person on the first screen:
 
-Study Focus has no accounts on a server and no analytics. The "login" is a profile on the phone
-itself: a name and an optional PIN. This is deliberate. It means you do not hold anyone's personal data,
-you cannot leak it, and you have no duty to store, secure, export or delete it for anyone.
+- **This phone only** (always available, and the only choice for anyone under 18): nothing leaves the phone.
+- **Optional online account** (18 and over, Google sign-in): a small record in your Firebase database.
+  Set it up with **FIREBASE_SETUP.md**. Without that file the app has no online part at all.
 
-What is stored, only on each friend's own phone:
+**What goes online (only for adults who sign in):** name, email, plan (`free` or `pro`), agreed-to-offers yes/no,
+join date, last seen, app version. **Never uploaded:** study time, which apps are used, limits, PIN, anything the guard sees.
 
-| Data | Where | How |
+**Where you manage it:** the admin web page (`docs/admin/index.html`, served by GitHub Pages) and the Dev tab in the
+developer app. Only accounts you list under `admins` in the database can read other people's records; this is enforced by
+the database rules in `firebase/firestore.rules`, not by hiding buttons.
+
+**Your duties once you hold personal data:**
+1. A privacy policy at a public address (template: `docs/privacy.html`).
+2. Collect only what you need and keep consent for offers separate and off by default.
+3. Let people delete their account (Settings, Delete my account) and honour email requests.
+4. Keep admin access to yourself. Never share the admin Google account; add a second admin by adding their user id.
+5. If a person asks, delete their record on the admin page and their sign-in under Firebase, Authentication, Users.
+6. **Children:** India's data law treats under-18s as children and bans tracking and targeted ads for them. Accounts here
+   are adults only (self-declared). If most users are students, keep paid features and ads for adults and ask a lawyer.
+
+**Ads later:** plan `free` plus "agreed to offers" is your ad audience (the admin page counts it). Do not target ads using
+what the accessibility guard sees. See FIREBASE_SETUP.md section 8.
+
+### The two builds
+| File | For | Notes |
 |---|---|---|
-| Name | app storage | plain text |
-| PIN | app storage | only a salted SHA-256 fingerprint, never the PIN |
-| Settings, schedule, limits | app storage | plain |
-| Minutes per app per day | app storage | kept for 35 days, then deleted automatically |
+| `StudyFocus.apk` | friends | no Dev tab; this is the one to share |
+| `StudyFocus-Dev.apk` | you | package `app.studyfocus.dev`, installs beside the friends' app, shows the Dev tab |
+| `StudyFocus.aab` | Google Play | friends' build only |
 
-The accessibility service sees which app is open and the labels of a few buttons and tabs in
-Instagram and YouTube. It does not read messages, text typed or passwords, and sends nothing anywhere.
-
-**Controls each friend has** (Settings tab, "Your data"):
-- **Copy my data** exports everything above as text.
-- **Delete all my data** erases it all and restarts the app.
-- Uninstalling the app erases it too (backups are switched off in the manifest).
-
-**The PIN is a door latch, not a safe.** It keeps casual snoopers out of the settings. Anyone
-can still switch the guard off in Android settings or uninstall the app. There is no PIN reset
-by design: "Forgot PIN" erases the profile, because you have no server to recover it from.
-
-### If you later want real online accounts
-Cloud sign-in (for example Firebase Authentication), syncing between phones or a leaderboard
-all need a backend you run. Then you become responsible for the data, and you should:
-
-1. Publish a **privacy policy** that says what you collect, why, where it is stored, how long you keep it,
-   and how to ask for deletion. Keep it short and honest.
-2. Collect only what the feature needs, and ask consent for each purpose.
-3. Provide **in-app account and data deletion** (Google Play also requires this for apps with accounts).
-4. Secure it: use a managed service, never store passwords yourself, restrict who can read the database.
-5. **Children:** many of your friends may be under 18. India's Digital Personal Data Protection Act
-   treats under-18s as children, and the 2025 Rules require **verifiable parental consent** before
-   processing a child's data, with limits on tracking and targeted ads. Keeping data on the phone
-   avoids this; a cloud backend does not. Get proper advice before launching to minors.
-
-Reference: https://www.livelaw.in/amp/top-stories/digital-personal-data-protection-rules-2025-notified-309928
-
-### A short privacy policy you can adapt
-> **Study Focus privacy policy.** Study Focus runs entirely on your phone. It does not collect, send
-> or share your personal data, and has no accounts, ads or analytics. It uses Android's Accessibility
-> service only to detect which app is open and the labels of a few buttons and tabs in Instagram and
-> YouTube, to count your time and to step you out of Reels, Shorts and apps you choose. It does not read
-> messages, passwords or what you type. Your name, optional PIN fingerprint, settings and daily
-> usage minutes are stored on your device, and usage minutes are deleted after 35 days. You can delete
-> everything in Settings, or by uninstalling the app. Contact: *your email address*.
-
----
+The Dev build gives no special power by itself: whoever installs it still sees user data only if the database lists them as an admin.
+Still, do not hand it out.
 
 ## 7. Troubleshooting the build
 
