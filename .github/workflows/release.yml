@@ -51,14 +51,26 @@ jobs:
             echo "No signing secrets found: using the shared debug key."
           fi
 
-      - run: gradle assembleRelease bundleRelease --no-daemon
+      # Shows the fingerprint (SHA-1 / SHA-256) of the key that signed this build.
+      # Add these in Firebase (Project settings, your Android app, Add fingerprint) so Google sign-in works.
+      - name: Show signing fingerprints
+        run: |
+          if [ -n "$KEYSTORE_FILE" ]; then
+            keytool -list -v -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -E "SHA1|SHA256" || true
+          else
+            echo "Shared debug key: SHA1 A8:75:C7:DE:28:04:A5:C3:7D:F7:47:B8:37:87:99:76:53:64:93:58"
+          fi
+
+      - run: gradle assembleUserRelease assembleDevRelease bundleUserRelease --no-daemon
 
       - name: Name the files
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/StudyFocus.apk
-          cp app/build/outputs/bundle/release/app-release.aab dist/StudyFocus.aab
+          cp app/build/outputs/apk/user/release/app-user-release.apk dist/StudyFocus.apk
+          cp app/build/outputs/apk/dev/release/app-dev-release.apk dist/StudyFocus-Dev.apk
+          cp app/build/outputs/bundle/userRelease/app-user-release.aab dist/StudyFocus.aab
 
+      # StudyFocus-Dev.apk is for you only. Do not send it to friends.
       - uses: actions/upload-artifact@v4
         with:
           name: study-focus-release
