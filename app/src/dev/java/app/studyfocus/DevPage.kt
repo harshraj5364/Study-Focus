@@ -132,6 +132,7 @@ class DevPage(private val act: Activity, private val prefs: Prefs) : ExtraPage {
                 count(users.whereEqualTo("plan", "pro")) { pro = it }
                 count(users.whereEqualTo("marketingOk", true)) { offers = it }
             }
+            refresh()
         }
     }
 
