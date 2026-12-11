@@ -76,8 +76,8 @@ class LoginScreen(
                 "Study Focus uses Android's Accessibility service, and only for this:\n\n" +
                     "• to see which app is open, so it can count your time and step you out of apps you choose;\n" +
                     "• to see the names and labels of a few buttons and tabs inside Instagram and YouTube, so it can tell Reels and Shorts from the rest.\n\n" +
-                    "It does not read what you type, your messages or your passwords. Nothing is collected or sent anywhere: " +
-                    "all of it stays on this phone. You can switch it off any time in Android settings.",
+                    "It does not read what you type, your messages or your passwords. What it sees (which app, how long) is " +
+                    "never collected or sent anywhere: it stays on this phone. You can switch it off any time in Android settings.",
                 13f, Pal.SOFT
             ), lp(8)
         )
@@ -85,27 +85,97 @@ class LoginScreen(
         consent.addView(switchRow("I understand and agree", "Required to continue", agree), lp(16))
         col.addView(consent, lp(14))
 
-        val go = pill("Begin", true) {
+        // Optional online account: adults only, and only if this build has Firebase set up.
+        val online = Cloud.available(this)
+        val adult: Switch = newSwitch { }
+        val store: Switch = newSwitch { }
+        val offers: Switch = newSwitch { }
+        if (online) {
+            val acct = card()
+            acct.addView(caps("OPTIONAL ONLINE ACCOUNT"), lp())
+            acct.addView(
+                label(
+                    "Sign in with Google to keep your account and help the app improve. Only your name, email, " +
+                        "plan and sign-in times are stored online. Your study time and app usage never leave this phone. " +
+                        "Under 18, or just prefer privacy? Skip this and use the app on this phone only.",
+                    13f, Pal.SOFT
+                ), lp(8)
+            )
+            acct.addView(switchRow("I am 18 or older", "Accounts are for adults only", adult), lp(16))
+            acct.addView(switchRow("Store my name and email online", "Needed to sign in", store), lp(14))
+            acct.addView(switchRow("Send me offers (optional)", "Off unless you switch it on", offers), lp(14))
+            col.addView(acct, lp(14))
+        }
+
+        // Checks shared by both ways in. Returns an error text, or null when all is fine.
+        fun problem(n: String, a: String, b: String): String? = when {
+            n.isEmpty() && !online -> "Please tell us your name."
+            a.isNotEmpty() && (a.length < 4 || a.length > 6) -> "A PIN needs 4 to 6 digits."
+            a != b -> "The two PINs do not match."
+            !agree.isChecked -> "Please read the guard note and switch on \"I understand and agree\"."
+            else -> null
+        }
+
+        val go = pill(if (online) "Continue on this phone only" else "Begin", !online) {
             val n = name.text.toString().trim()
             val a = pin1.text.toString()
             val b = pin2.text.toString()
-            when {
-                n.isEmpty() -> toast("Please tell us your name.")
-                a.isNotEmpty() && (a.length < 4 || a.length > 6) -> toast("A PIN needs 4 to 6 digits.")
-                a != b -> toast("The two PINs do not match.")
-                !agree.isChecked -> toast("Please read the guard note and switch on \"I understand and agree\".")
-                else -> {
-                    prefs.profileName = n
-                    if (a.isNotEmpty()) prefs.setPin(a) else prefs.clearPin()
-                    prefs.consent = true
-                    onDone()
-                }
+            val err = if (n.isEmpty()) "Please tell us your name." else problem(n, a, b)
+            if (err != null) {
+                toast(err)
+            } else {
+                prefs.profileName = n
+                if (a.isNotEmpty()) prefs.setPin(a) else prefs.clearPin()
+                prefs.consent = true
+                prefs.adult = false
+                prefs.cloudConsent = false
+                prefs.marketingOk = false
+                onDone()
             }
         }
         go.textSize = 17f
-        col.addView(go, lp(22))
 
-        val note = label("Your name and PIN stay on this phone. There is no account to create.", 12f, Pal.SOFT, serif = true, italic = true)
+        if (online) {
+            val google = pill("Sign in with Google", true) {
+                val typed = name.text.toString().trim()
+                val a = pin1.text.toString()
+                val b = pin2.text.toString()
+                val err = problem(typed, a, b)
+                when {
+                    err != null -> toast(err)
+                    !adult.isChecked -> toast("Accounts are for people aged 18 or older. You can continue on this phone only.")
+                    !store.isChecked -> toast("Please agree to store your name and email online, or continue on this phone only.")
+                    else -> {
+                        prefs.adult = true
+                        prefs.cloudConsent = true
+                        prefs.marketingOk = offers.isChecked
+                        Cloud.signInWithGoogle(act, prefs) { ok, why ->
+                            if (ok) {
+                                prefs.profileName = if (typed.isNotEmpty()) typed else Cloud.displayName(act).ifEmpty { "Friend" }
+                                if (a.isNotEmpty()) prefs.setPin(a) else prefs.clearPin()
+                                prefs.consent = true
+                                onDone()
+                            } else {
+                                prefs.adult = false
+                                prefs.cloudConsent = false
+                                prefs.marketingOk = false
+                                toastLong(why)
+                            }
+                        }
+                    }
+                }
+            }
+            google.textSize = 17f
+            col.addView(google, lp(22))
+            col.addView(go, lp(10))
+        } else {
+            col.addView(go, lp(22))
+        }
+
+        val note = label(
+            if (online) "Without an account, everything stays on this phone." else "Your name and PIN stay on this phone. There is no account to create.",
+            12f, Pal.SOFT, serif = true, italic = true
+        )
         note.gravity = Gravity.CENTER
         col.addView(note, lp(14))
 

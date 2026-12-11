@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var focus: FocusPage
     private lateinit var wellbeing: WellbeingPage
     private lateinit var settings: SettingsPage
+    private var extra: ExtraPage? = null
     private lateinit var root: FrameLayout
 
     private val tabViews = ArrayList<View>()
@@ -51,6 +52,7 @@ class MainActivity : Activity() {
         prefs = Prefs(this)
         store = UsageStore(this)
         store.prune(35)
+        Cloud.touch(this, prefs)
         tab = savedInstanceState?.getInt("tab", 0) ?: 0
         styleBars()
         setContentView(buildUi())
@@ -105,10 +107,16 @@ class MainActivity : Activity() {
         focus = FocusPage(this, prefs)
         wellbeing = WellbeingPage(this, prefs)
         settings = SettingsPage(this, prefs)
+        extra = extraPage(this, prefs)
 
         val content = FrameLayout(this)
         content.setBackgroundColor(Pal.PAPER)
-        for (v in listOf(focus.view, wellbeing.view, settings.view)) {
+        val pages = ArrayList<View>()
+        pages.add(focus.view)
+        pages.add(wellbeing.view)
+        pages.add(settings.view)
+        extra?.let { pages.add(it.view) }
+        for (v in pages) {
             tabViews.add(v)
             content.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
@@ -116,7 +124,11 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this)
         nav.orientation = LinearLayout.HORIZONTAL
         nav.setBackgroundColor(Pal.CARD)
-        val names = listOf("Focus", "Wellbeing", "Settings")
+        val names = ArrayList<String>()
+        names.add("Focus")
+        names.add("Wellbeing")
+        names.add("Settings")
+        extra?.let { names.add(it.title) }
         for (i in names.indices) {
             val item = LinearLayout(this)
             item.orientation = LinearLayout.VERTICAL
@@ -167,7 +179,8 @@ class MainActivity : Activity() {
         when (tab) {
             0 -> focus.refresh()
             1 -> wellbeing.refresh()
-            else -> settings.refresh()
+            2 -> settings.refresh()
+            else -> extra?.refresh()
         }
     }
 
@@ -175,7 +188,8 @@ class MainActivity : Activity() {
         when (tab) {
             0 -> focus.refresh()
             1 -> if (beats % 5 == 0) wellbeing.refresh()
-            else -> settings.refresh()
+            2 -> settings.refresh()
+            else -> extra?.refresh()
         }
     }
 
@@ -216,6 +230,7 @@ class MainActivity : Activity() {
 
     /** Called from Settings (and "Forgot PIN"): erase everything on this phone and start afresh. */
     fun wipeAll() {
+        Cloud.signOut(this)
         prefs.wipe()
         store.clearAll()
         unlocked = false

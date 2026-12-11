@@ -34,6 +34,28 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("splashOn", true)
         set(v) { sp.edit().putBoolean("splashOn", v).apply() }
 
+    /* ---------- online account (optional, 18 and over) ---------- */
+
+    /** The person said they are 18 or older. Without this no account is ever created. */
+    var adult: Boolean
+        get() = sp.getBoolean("adult", false)
+        set(v) { sp.edit().putBoolean("adult", v).apply() }
+
+    /** Agreed that name, email and sign-in times are stored online. */
+    var cloudConsent: Boolean
+        get() = sp.getBoolean("cloudConsent", false)
+        set(v) { sp.edit().putBoolean("cloudConsent", v).apply() }
+
+    /** Optional, separate agreement to receive offers and ads. Off unless ticked. */
+    var marketingOk: Boolean
+        get() = sp.getBoolean("marketingOk", false)
+        set(v) { sp.edit().putBoolean("marketingOk", v).apply() }
+
+    /** Last plan seen online: "free" or "pro". Only a cache, the server decides. */
+    var plan: String
+        get() = sp.getString("plan", "free") ?: "free"
+        set(v) { sp.edit().putString("plan", v).apply() }
+
     fun hasProfile(): Boolean = profileName.isNotEmpty()
 
     fun hasPin(): Boolean = pinHash.isNotEmpty()

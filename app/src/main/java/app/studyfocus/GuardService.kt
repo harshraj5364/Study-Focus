@@ -171,10 +171,11 @@ class GuardService : AccessibilityService() {
     }
 
     // Instagram calls Reels "clips" inside. Stories are "reel_*", so those are never matched.
-    private fun reelsShowing(ids: Set<String>, selected: List<String>): Boolean =
-        ids.contains("clips_viewer_view_pager") ||
-            selected.contains("clips_tab") ||
-            selected.any { it.startsWith("reels") }
+    // Confirmed on a real phone: the full-screen Reels viewer has "clips_viewer_view_pager"; the Home feed does not
+    // (it only has the small "clips_tab" button). The selected-tab name is not used, because a profile's "Reels"
+    // grid tab would also match it.
+    private fun reelsShowing(ids: Set<String>, @Suppress("UNUSED_PARAMETER") selected: List<String>): Boolean =
+        ids.contains("clips_viewer_view_pager")
 
     private fun shortsShowing(ids: Set<String>, selected: List<String>): Boolean =
         SHORTS_IDS.any { ids.contains(it) } ||

@@ -20,6 +20,14 @@ class SettingsPage(private val act: MainActivity, private val prefs: Prefs) {
     private lateinit var guardLine: TextView
     private lateinit var swSplash: Switch
     private lateinit var swLearn: Switch
+    private lateinit var acctCard: LinearLayout
+    private lateinit var acctInfo: TextView
+    private lateinit var acctSignIn: TextView
+    private lateinit var acctOffersRow: View
+    private lateinit var swOffers: Switch
+    private lateinit var acctSignOut: TextView
+    private lateinit var acctDelete: TextView
+    private lateinit var dataText: TextView
 
     val view: View = build()
 
@@ -53,6 +61,47 @@ class SettingsPage(private val act: MainActivity, private val prefs: Prefs) {
         profile.addView(lockBtn, lp(8))
         col.addView(profile, lp())
 
+        // online account (only in builds that have Firebase set up)
+        acctCard = card()
+        acctCard.addView(caps("ONLINE ACCOUNT"), lp())
+        acctInfo = label("", 14f, Pal.SOFT)
+        acctCard.addView(acctInfo, lp(8))
+        acctSignIn = pill("Sign in with Google", true) { signIn() }
+        acctCard.addView(acctSignIn, lp(14))
+        swOffers = newSwitch { if (it != prefs.marketingOk) Cloud.setMarketing(act, prefs, it) }
+        acctOffersRow = switchRow("Send me offers", "Optional. Off unless you switch it on", swOffers)
+        acctCard.addView(acctOffersRow, lp(14))
+        acctSignOut = pill("Sign out", false) {
+            Cloud.signOut(act)
+            prefs.adult = false
+            prefs.cloudConsent = false
+            prefs.marketingOk = false
+            toast("Signed out. The app keeps working on this phone.")
+            refresh()
+        }
+        acctCard.addView(acctSignOut, lp(14))
+        acctDelete = pill("Delete my account", false, Pal.OXBLOOD) {
+            confirm(
+                "Delete your account?",
+                "This deletes your name, email and plan from our records and removes your sign-in. The app keeps working on this phone.",
+                "Delete"
+            ) {
+                Cloud.deleteAccount(act) { ok, why ->
+                    if (ok) {
+                        prefs.adult = false
+                        prefs.cloudConsent = false
+                        prefs.marketingOk = false
+                        toast("Your account is deleted.")
+                    } else {
+                        toastLong(why)
+                    }
+                    refresh()
+                }
+            }
+        }
+        acctCard.addView(acctDelete, lp(8))
+        col.addView(acctCard, lp(14))
+
         // guard
         val guard = card()
         guard.addView(caps("THE GUARD"), lp())
@@ -85,14 +134,8 @@ class SettingsPage(private val act: MainActivity, private val prefs: Prefs) {
         // data
         val data = card()
         data.addView(caps("YOUR DATA"), lp())
-        data.addView(
-            label(
-                "Everything lives on this phone only: your name, a scrambled fingerprint of your PIN (never the PIN itself), " +
-                    "your settings and limits, and minutes spent per app for the last 35 days. " +
-                    "There is no account, no server and no tracking. Uninstalling the app erases it all.",
-                13f, Pal.SOFT
-            ), lp(8)
-        )
+        dataText = label("", 13f, Pal.SOFT)
+        data.addView(dataText, lp(8))
         data.addView(pill("Copy my data", false) { copyData() }, lp(14))
         data.addView(pill("Delete all my data", false, Pal.OXBLOOD) {
             confirm(
@@ -157,6 +200,30 @@ class SettingsPage(private val act: MainActivity, private val prefs: Prefs) {
         guardLine.text = if (on) "●  Awake and watching" else "○  Asleep. Tap Open Accessibility settings"
         guardLine.setTextColor(if (on) Pal.SAGE else Pal.OXBLOOD)
 
+        val online = Cloud.available(act)
+        acctCard.visibility = if (online) View.VISIBLE else View.GONE
+        val signed = online && Cloud.signedIn(act)
+        if (signed) {
+            acctInfo.text = "Signed in as " + Cloud.email(act) + "\nPlan: " + (if (prefs.plan == "pro") "Pro" else "Free") +
+                "\nOnline we keep only your name, email, plan and sign-in times."
+        } else {
+            acctInfo.text = "Not signed in. The app works fully on this phone. An account is optional and for people aged 18 or older."
+        }
+        acctSignIn.visibility = if (signed) View.GONE else View.VISIBLE
+        acctOffersRow.visibility = if (signed) View.VISIBLE else View.GONE
+        acctSignOut.visibility = if (signed) View.VISIBLE else View.GONE
+        acctDelete.visibility = if (signed) View.VISIBLE else View.GONE
+        if (swOffers.isChecked != prefs.marketingOk) swOffers.isChecked = prefs.marketingOk
+        dataText.text = if (signed) {
+            "On this phone: your name, a scrambled fingerprint of your PIN (never the PIN itself), your settings and limits, " +
+                "and minutes spent per app for the last 35 days. Online: only your name, email, plan and sign-in times. " +
+                "Your usage minutes never leave this phone. \"Delete all my data\" clears the phone; \"Delete my account\" clears the online record."
+        } else {
+            "Everything lives on this phone only: your name, a scrambled fingerprint of your PIN (never the PIN itself), " +
+                "your settings and limits, and minutes spent per app for the last 35 days. " +
+                "Nothing is sent anywhere. Uninstalling the app erases it all."
+        }
+
         if (swSplash.isChecked != prefs.splashOn) swSplash.isChecked = prefs.splashOn
         if (swLearn.isChecked != prefs.learnMode) swLearn.isChecked = prefs.learnMode
     }
@@ -218,6 +285,28 @@ class SettingsPage(private val act: MainActivity, private val prefs: Prefs) {
                     dialog.dismiss()
                     onDone(a)
                 }
+            }
+        }
+    }
+
+    private fun signIn() {
+        act.confirm(
+            "Create an online account?",
+            "I am 18 or older, and I agree that my name and email are stored online so I can sign in. " +
+                "My study time and app usage stay on this phone.",
+            "I agree"
+        ) {
+            prefs.adult = true
+            prefs.cloudConsent = true
+            Cloud.signInWithGoogle(act, prefs) { ok, why ->
+                if (ok) {
+                    act.toast("Signed in.")
+                } else {
+                    prefs.adult = false
+                    prefs.cloudConsent = false
+                    act.toastLong(why)
+                }
+                refresh()
             }
         }
     }
